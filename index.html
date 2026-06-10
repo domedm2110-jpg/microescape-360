@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CÓDIGO ROJO: Hospital Continental</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#050508; --surface:#0a0a12; --surface2:#0f0f1a;
+  --border:rgba(255,255,255,0.07);
+  --red:#e63946; --red-dim:rgba(230,57,70,0.12);
+  --cyan:#00b4d8; --cyan-dim:rgba(0,180,216,0.10);
+  --purple:#a855f7; --purple-dim:rgba(168,85,247,0.10);
+  --amber:#ffb703; --amber-dim:rgba(255,183,3,0.10);
+  --coral:#f97316; --coral-dim:rgba(249,115,22,0.10);
+  --green:#2dc653; --green-dim:rgba(45,198,83,0.10);
+  --text:#e2e2f0; --text-dim:#6b7280; --text-muted:#2a2a3a;
+  --fd:'Orbitron',monospace; --fm:'Space Mono',monospace; --fb:'Inter',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--fb);min-height:100vh;overflow-x:hidden;}
+body::after{content:'';position:fixed;top:0;left:0;right:0;bottom:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);
+  pointer-events:none;z-index:9999;}
+
+/* ── Timer Bar ── */
+#timer-bar{position:fixed;top:0;left:0;right:0;height:50px;
+  background:rgba(10,10,18,0.95);border-bottom:1px solid var(--border);
+  display:none;align-items:center;justify-content:space-between;
+  padding:0 20px;z-index:1000;backdrop-filter:blur(8px);}
+#timer-bar.visible{display:flex;}
+.t-label{font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:1.5px;}
+#timer-display{font-family:var(--fd);font-size:20px;color:var(--red);letter-spacing:3px;}
+#timer-display.urgent{animation:pulse-red 0.6s ease-in-out infinite alternate;}
+#t-team{font-family:var(--fm);font-size:10px;color:var(--cyan);letter-spacing:1px;text-align:right;}
+#t-progress{font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:1px;text-align:right;margin-top:2px;}
+
+/* ── Screens ── */
+.screen{min-height:100vh;display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:80px 24px 48px;position:relative;}
+.screen.active{display:flex;}
+
+/* ── Intro ── */
+#sc-intro{
+  background:radial-gradient(ellipse at 50% 0%,rgba(230,57,70,0.10) 0%,transparent 60%),
+             radial-gradient(ellipse at 10% 90%,rgba(0,180,216,0.05) 0%,transparent 50%),var(--bg);
+  text-align:center;}
+.alert-badge{display:inline-flex;align-items:center;gap:8px;
+  background:var(--red-dim);border:1px solid rgba(230,57,70,0.25);border-radius:3px;
+  padding:6px 18px;font-family:var(--fm);font-size:10px;color:var(--red);letter-spacing:2px;
+  margin-bottom:40px;animation:blink-border 1.8s ease-in-out infinite;}
+.alert-dot{width:6px;height:6px;background:var(--red);border-radius:50%;animation:blink 1s ease-in-out infinite;}
+.main-title{font-family:var(--fd);font-size:clamp(40px,9vw,80px);font-weight:900;
+  color:var(--text);letter-spacing:6px;line-height:1.05;margin-bottom:6px;}
+.main-sub{font-family:var(--fd);font-size:clamp(14px,3.5vw,26px);font-weight:400;
+  color:var(--red);letter-spacing:8px;margin-bottom:52px;}
+.narr{font-size:16px;line-height:2;color:var(--text-dim);max-width:520px;margin:0 auto 52px;}
+.narr em{color:var(--text);font-style:normal;font-weight:500;}
+
+/* ── Buttons ── */
+.btn-p{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;
+  border:none;padding:16px 40px;font-family:var(--fd);font-size:12px;font-weight:700;
+  letter-spacing:3px;cursor:pointer;border-radius:2px;transition:all .2s;position:relative;overflow:hidden;}
+.btn-p::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:rgba(255,255,255,0.08);transition:left .3s;}
+.btn-p:hover::before{left:0;}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(230,57,70,0.25);}
+.btn-p:active{transform:translateY(0);}
+
+.btn-s{display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--cyan);
+  border:1px solid rgba(0,180,216,0.25);padding:13px 28px;font-family:var(--fm);font-size:11px;
+  letter-spacing:2px;cursor:pointer;border-radius:2px;transition:all .2s;}
+.btn-s:hover{background:var(--cyan-dim);border-color:var(--cyan);}
+
+/* ── Team screen ── */
+#sc-team{background:var(--bg);text-align:center;}
+.eyebrow{font-family:var(--fm);font-size:10px;color:var(--text-dim);
+  letter-spacing:3px;margin-bottom:20px;text-transform:uppercase;}
+.section-h{font-family:var(--fd);font-size:clamp(18px,4vw,30px);
+  letter-spacing:3px;margin-bottom:40px;line-height:1.3;}
+.input-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:32px;}
+.input-lbl{font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:2px;}
+input[type=text]{background:var(--surface);border:1px solid var(--border);border-radius:2px;
+  padding:14px 22px;font-family:var(--fm);font-size:15px;color:var(--text);
+  width:300px;max-width:100%;outline:none;transition:border-color .2s;
+  text-align:center;letter-spacing:2px;}
+input[type=text]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,180,216,0.08);}
+
+/* ── Room intro ── */
+#sc-room-intro{text-align:center;}
+.room-num{font-family:var(--fm);font-size:10px;letter-spacing:4px;margin-bottom:20px;}
+.room-title{font-family:var(--fd);font-size:clamp(22px,5vw,40px);font-weight:900;
+  letter-spacing:3px;margin-bottom:10px;line-height:1.2;}
+.room-sub{font-family:var(--fm);font-size:11px;letter-spacing:2px;margin-bottom:36px;}
+.divider{width:100%;max-width:480px;height:1px;background:var(--border);margin:28px auto;}
+.room-narr{font-size:15px;line-height:1.9;color:var(--text-dim);max-width:520px;margin:0 auto 20px;}
+.obj-box{background:var(--surface);border:1px solid var(--border);border-radius:3px;
+  padding:16px 22px;max-width:480px;margin:0 auto 40px;
+  font-family:var(--fm);font-size:11px;color:var(--text-dim);line-height:1.7;letter-spacing:0.3px;}
+.obj-box strong{display:block;margin-bottom:8px;letter-spacing:2px;font-size:10px;}
+
+/* ── Question screen ── */
+#sc-q{padding-top:80px;}
+.q-header{width:100%;max-width:680px;display:flex;align-items:center;
+  justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:10px;}
+.q-badge{font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:2px;
+  background:var(--surface);border:1px solid var(--border);padding:4px 12px;border-radius:2px;}
+.q-dots{display:flex;gap:6px;}
+.dot{width:8px;height:8px;border-radius:50%;border:1px solid var(--border);background:transparent;transition:all .3s;}
+.dot.done{background:var(--green);border-color:var(--green);}
+.dot.cur{background:var(--cyan);border-color:var(--cyan);}
+.q-text{font-size:17px;font-weight:500;line-height:1.75;color:var(--text);
+  max-width:680px;margin-bottom:14px;text-align:center;padding:0 8px;}
+.q-ctx{font-family:var(--fm);font-size:11px;background:var(--surface);
+  border:1px solid var(--border);border-radius:3px;padding:12px 16px;
+  max-width:680px;width:100%;margin-bottom:28px;line-height:1.8;
+  white-space:pre-wrap;color:var(--cyan);}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:680px;width:100%;}
+@media(max-width:580px){.opts{grid-template-columns:1fr;}}
+.opt{background:var(--surface);border:1px solid var(--border);border-radius:4px;
+  padding:15px 18px;font-family:var(--fb);font-size:13px;color:var(--text-dim);
+  cursor:pointer;text-align:left;transition:all .2s;display:flex;
+  align-items:flex-start;gap:11px;line-height:1.5;}
+.opt:hover:not(:disabled){border-color:rgba(255,255,255,0.18);color:var(--text);
+  background:var(--surface2);transform:translateY(-1px);}
+.opt:disabled{cursor:default;}
+.opt.correct{border-color:var(--green);background:var(--green-dim);color:var(--green);}
+.opt.wrong{border-color:var(--red);background:var(--red-dim);color:var(--red);animation:shake .4s ease-in-out;}
+.opt-letter{font-family:var(--fm);font-size:10px;font-weight:700;color:var(--text-muted);
+  padding:2px 5px;border:1px solid var(--border);border-radius:2px;
+  min-width:22px;text-align:center;flex-shrink:0;margin-top:1px;}
+.opt.correct .opt-letter{border-color:var(--green);color:var(--green);}
+.opt.wrong .opt-letter{border-color:var(--red);color:var(--red);}
+.opt:hover:not(:disabled) .opt-letter{border-color:rgba(255,255,255,0.25);color:var(--text);}
+
+/* ── Error overlay ── */
+#error-overlay{position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(5,5,8,0.96);z-index:2000;display:none;
+  flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;}
+#error-overlay.visible{display:flex;}
+.err-icon{font-size:60px;margin-bottom:20px;animation:shake .5s ease-in-out;}
+.err-title{font-family:var(--fd);font-size:clamp(20px,4vw,32px);color:var(--red);
+  letter-spacing:3px;margin-bottom:14px;}
+.err-text{font-size:15px;color:var(--text-dim);max-width:440px;line-height:1.9;margin-bottom:36px;}
+
+/* ── Room win ── */
+#sc-win{text-align:center;
+  background:radial-gradient(ellipse at 50% 40%,rgba(45,198,83,0.06) 0%,transparent 65%),var(--bg);}
+.win-icon{font-size:52px;margin-bottom:20px;}
+.win-title{font-family:var(--fd);font-size:clamp(20px,4vw,34px);letter-spacing:3px;margin-bottom:12px;line-height:1.2;}
+.win-text{font-size:15px;color:var(--text-dim);max-width:480px;line-height:1.9;margin-bottom:40px;}
+
+/* ── Final ── */
+#sc-final{text-align:center;
+  background:radial-gradient(ellipse at 50% 0%,rgba(45,198,83,0.08) 0%,transparent 55%),var(--bg);}
+.final-h{font-family:var(--fd);font-size:clamp(30px,6vw,56px);font-weight:900;
+  letter-spacing:4px;color:var(--green);margin-bottom:8px;}
+.stats-row{display:flex;gap:32px;justify-content:center;flex-wrap:wrap;margin:28px 0;}
+.stat{text-align:center;}
+.stat-v{font-family:var(--fd);font-size:30px;color:var(--cyan);display:block;line-height:1;}
+.stat-l{font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:1px;margin-top:4px;display:block;}
+.findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:10px;max-width:680px;width:100%;margin:24px auto;}
+.fc{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:14px 16px;text-align:left;}
+.fc-icon{font-size:22px;margin-bottom:6px;display:block;}
+.fc-lbl{font-family:var(--fm);font-size:9px;color:var(--text-dim);letter-spacing:1px;margin-bottom:4px;}
+.fc-val{font-size:12px;color:var(--green);font-weight:500;line-height:1.5;}
+.final-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px;}
+.footer-note{font-family:var(--fm);font-size:10px;color:var(--text-muted);
+  letter-spacing:1px;margin-top:28px;}
+
+/* ── Animations ── */
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.15;}}
+@keyframes blink-border{0%,100%{border-color:rgba(230,57,70,.2);}50%{border-color:rgba(230,57,70,.6);}}
+@keyframes pulse-red{from{color:var(--red);}to{color:#ff7b7b;}}
+@keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-4px);}80%{transform:translateX(4px);}}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.fade-in{animation:fadeInUp .45s ease-out both;}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;}}
+</style>
+</head>
+<body>
+
+<!-- ════════ TIMER BAR ════════ -->
+<div id="timer-bar">
+  <div class="t-label">⚠ TIEMPO RESTANTE</div>
+  <div id="timer-display">60:00</div>
+  <div>
+    <div id="t-team">EQUIPO —</div>
+    <div id="t-progress">SALA 0/4</div>
+  </div>
+</div>
+
+<!-- ════════ INTRO ════════ -->
+<div class="screen active fade-in" id="sc-intro">
+  <div class="alert-badge"><div class="alert-dot"></div>ALERTA NIVEL 4 &nbsp;·&nbsp; HOSPITAL CONTINENTAL &nbsp;·&nbsp; 03:47 HRS</div>
+  <h1 class="main-title">CÓDIGO ROJO</h1>
+  <h2 class="main-sub">HOSPITAL CONTINENTAL</h2>
+  <p class="narr">
+    Son las 3:47 de la madrugada.<br>
+    <em>Cuatro pacientes</em> ingresaron a emergencias en las últimas dos horas.<br>
+    Fiebre alta. Fallo multiorgánico. <em>Origen desconocido.</em><br><br>
+    El laboratorio de microbiología ha sido sellado.<br>
+    El único equipo disponible <em>eres tú.</em>
+  </p>
+  <button class="btn-p" onclick="goTo('sc-team')">ACEPTAR MISIÓN &rarr;</button>
+  <p class="footer-note" style="position:absolute;bottom:20px;">Universidad Continental &nbsp;·&nbsp; Microbiología Clínica &nbsp;·&nbsp; MicroEscape 360°</p>
+</div>
+
+<!-- ════════ TEAM ════════ -->
+<div class="screen" id="sc-team">
+  <p class="eyebrow">Identificación de equipo</p>
+  <h2 class="section-h">¿QUIÉN RESPONDE<br>LA EMERGENCIA?</h2>
+  <div class="input-wrap">
+    <div class="input-lbl">NOMBRE DEL EQUIPO</div>
+    <input type="text" id="team-input" placeholder="EJ: EQUIPO ALFA" maxlength="28"
+           onkeypress="if(event.key==='Enter')startGame()">
+  </div>
+  <button class="btn-p" onclick="startGame()">INICIAR MISIÓN &rarr;</button>
+</div>
+
+<!-- ════════ ROOM INTRO (dinámico) ════════ -->
+<div class="screen" id="sc-room-intro">
+  <div class="room-num" id="ri-num">SALA 01/04</div>
+  <h1 class="room-title" id="ri-title">—</h1>
+  <div class="room-sub" id="ri-sub">—</div>
+  <div class="divider"></div>
+  <p class="room-narr" id="ri-narr"></p>
+  <div class="obj-box" id="ri-obj">
+    <strong id="ri-obj-color">▸ OBJETIVO DE SALA</strong>
+    <span id="ri-obj-text"></span>
+  </div>
+  <button class="btn-p" onclick="startRoom()">INICIAR SALA &rarr;</button>
+</div>
+
+<!-- ════════ QUESTION (dinámico) ════════ -->
+<div class="screen" id="sc-q">
+  <div class="q-header">
+    <div class="q-badge" id="q-badge">SALA 01 · ENIGMA 1/3</div>
+    <div class="q-dots" id="q-dots"></div>
+  </div>
+  <p class="q-text" id="q-text"></p>
+  <div class="q-ctx" id="q-ctx" style="display:none"></div>
+  <div class="opts" id="q-opts"></div>
+</div>
+
+<!-- ════════ ROOM WIN (dinámico) ════════ -->
+<div class="screen" id="sc-win">
+  <div class="win-icon">&#10003;</div>
+  <p class="eyebrow" id="rw-ey">SALA 01 COMPLETADA</p>
+  <h2 class="win-title" id="rw-title">—</h2>
+  <p class="win-text" id="rw-text"></p>
+  <button class="btn-p" id="rw-btn" onclick="nextRoom()">SIGUIENTE SALA &rarr;</button>
+</div>
+
+<!-- ════════ FINAL ════════ -->
+<div class="screen" id="sc-final">
+  <p class="eyebrow" style="color:var(--green)">Misión cumplida</p>
+  <h1 class="final-h">BROTE<br>CONTENIDO</h1>
+  <p style="font-family:var(--fm);font-size:10px;color:var(--text-dim);letter-spacing:2px;">
+    Hospital Continental &nbsp;·&nbsp; Informe Final de Brote
+  </p>
+  <div class="stats-row" id="final-stats"></div>
+  <div class="divider"></div>
+  <p class="eyebrow">Agentes identificados</p>
+  <div class="findings">
+    <div class="fc"><span class="fc-icon">🔬</span><div class="fc-lbl">Agente bacteriano</div><div class="fc-val">MRSA — <em>Staphylococcus aureus</em> meticilino-resistente</div></div>
+    <div class="fc"><span class="fc-icon">🦠</span><div class="fc-lbl">Coinfección viral</div><div class="fc-val">Virus varicela-zóster reactivado (Herpes zóster)</div></div>
+    <div class="fc"><span class="fc-icon">🍄</span><div class="fc-lbl">Coinfección fúngica</div><div class="fc-val"><em>Candida albicans</em> — candidiasis orofaríngea</div></div>
+    <div class="fc"><span class="fc-icon">🐛</span><div class="fc-lbl">Origen del brote</div><div class="fc-val"><em>Fasciola hepatica</em> — berros de acequia contaminados</div></div>
+  </div>
+  <div class="divider"></div>
+  <div class="final-actions">
+    <button class="btn-p" style="background:var(--green);" onclick="shareGame()">&#x1F4E4; COMPARTIR JUEGO</button>
+    <button class="btn-s" onclick="restartGame()">&#x21BA; JUGAR DE NUEVO</button>
+  </div>
+  <p class="footer-note">Universidad Continental &nbsp;·&nbsp; Microbiología Clínica &nbsp;·&nbsp; 2024-I</p>
+</div>
+
+<!-- ════════ ERROR OVERLAY ════════ -->
+<div id="error-overlay">
+  <div class="err-icon">&#9888;</div>
+  <p class="eyebrow" style="color:var(--red)">Sistema bloqueado</p>
+  <h2 class="err-title">ACCESO DENEGADO</h2>
+  <p class="err-text">Tu diagnóstico activó el protocolo de contención.<br>
+  El patógeno avanza. Revisa los datos clínicos<br>con más cuidado antes de continuar.</p>
+  <button class="btn-s" onclick="dismissError()">&larr; INTENTAR DE NUEVO</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// DATOS DEL JUEGO
+// ═══════════════════════════════════════════
+const ROOMS = [
+  {
+    id:1, color:'cyan', accentVar:'--cyan',
+    title:'ACCESO AL LABORATORIO',
+    sub:'Bioseguridad · Morfología Bacteriana',
+    narr:'La puerta del laboratorio de microbiología está bloqueada desde el incidente del turno anterior. El sistema exige verificar tu entrenamiento antes de darte acceso a las muestras del paciente.',
+    obj:'Identifica la infracción de bioseguridad y clasifica correctamente al agente causal según su morfología bacteriana y tipo metabólico.',
+    qs:[
+      {
+        text:'¿Qué elemento de las precauciones estándar violó el técnico que procesó la muestra sin guantes ni mascarilla?',
+        ctx:null,
+        opts:[
+          {t:'Higiene de manos con agua y jabón antiséptico',c:false},
+          {t:'Uso de equipo de protección personal (EPP)',c:true},
+          {t:'Manejo y descarte de residuos bioinfecciosos',c:false},
+          {t:'Técnica aséptica de siembra en medio de cultivo',c:false},
+        ]
+      },
+      {
+        text:'¿Qué bacteria corresponde a los resultados de la tinción de Gram?',
+        ctx:'🔬 TINCIÓN DE GRAM — Muestra: esputo del paciente 01\nMorfología: cocos agrupados en racimos irregulares\nColor: VIOLETA  (Gram positivo)\nPrueba de catalasa: POSITIVA',
+        opts:[
+          {t:'Streptococcus pyogenes — cocos en cadenas Gram +',c:false},
+          {t:'Staphylococcus aureus — cocos en racimos Gram +',c:true},
+          {t:'Klebsiella pneumoniae — bacilo Gram negativo',c:false},
+          {t:'Neisseria meningitidis — diplococo Gram negativo',c:false},
+        ]
+      },
+      {
+        text:'S. aureus sobrevive dentro de los leucocitos del paciente porque tolera ambientes con poco oxígeno. ¿Cuál es su tipo metabólico?',
+        ctx:null,
+        opts:[
+          {t:'Aerobio estricto — solo crece en presencia de O₂',c:false},
+          {t:'Anaerobio estricto — muere en presencia de O₂',c:false},
+          {t:'Anaerobio facultativo — crece con o sin O₂',c:true},
+          {t:'Microaerófilo — solo crece con 5 % de O₂',c:false},
+        ]
+      }
+    ],
+    winTitle:'LABORATORIO DESBLOQUEADO',
+    winText:'Has identificado la bacteria: Staphylococcus aureus Gram positivo. El cultivo confirma la infección. Pero el antibiograma que acaba de llegar trae una sorpresa alarmante...',
+  },
+  {
+    id:2, color:'purple', accentVar:'--purple',
+    title:'EL PATÓGENO SOBREVIVIÓ',
+    sub:'Bacteriología · Antibiograma · Resistencia',
+    narr:'Estás dentro del laboratorio. Sobre la mesada encuentras el antibiograma del paciente de la cama 4. Una nota escrita a mano dice: "Sobrevivió a todo. ¿Por qué?". El antibiótico equivocado puede matarlo.',
+    obj:'Interpreta el antibiograma, identifica el mecanismo molecular de resistencia y elige el tratamiento de primera elección para MRSA.',
+    qs:[
+      {
+        text:'¿Cuál es la interpretación correcta del antibiograma para oxacilina?',
+        ctx:'📋 ANTIBIOGRAMA — Staphylococcus aureus\n\nOxacilina:  halo = 10 mm\nPunto de corte SENSIBLE  ≥ 13 mm\nPunto de corte RESISTENTE ≤ 10 mm',
+        opts:[
+          {t:'Sensible — el antibiótico puede usarse con dosis estándar',c:false},
+          {t:'Intermedio — requiere dosis más alta o vía IV',c:false},
+          {t:'Resistente — el antibiótico NO debe usarse',c:true},
+          {t:'No interpretable — faltan datos clínicos del paciente',c:false},
+        ]
+      },
+      {
+        text:'¿Qué mecanismo molecular explica la resistencia de MRSA a la meticilina y todos los betalactámicos?',
+        ctx:null,
+        opts:[
+          {t:'Producción de betalactamasas de espectro extendido (BLEE)',c:false},
+          {t:'Alteración de la proteína de unión a penicilina PBP2a (gen mecA)',c:true},
+          {t:'Sobreexpresión de bombas de eflujo transmembrana',c:false},
+          {t:'Impermeabilidad de la membrana externa bacteriana',c:false},
+        ]
+      },
+      {
+        text:'¿Cuál es el antibiótico de PRIMERA ELECCIÓN para una infección grave por MRSA confirmado?',
+        ctx:null,
+        opts:[
+          {t:'Amoxicilina + ácido clavulánico (betalactámico + inhibidor)',c:false},
+          {t:'Ceftriaxona IV (cefalosporina de 3.ª generación)',c:false},
+          {t:'Eritromicina oral (macrólido de 1.ª generación)',c:false},
+          {t:'Vancomicina IV (glucopéptido de reserva)',c:true},
+        ]
+      }
+    ],
+    winTitle:'TRATAMIENTO INICIADO',
+    winText:'Vancomicina IV administrada. El paciente comienza a estabilizarse. Pero mientras tratabas la bacteriemia, nuevos síntomas aparecieron en el mismo paciente...',
+  },
+  {
+    id:3, color:'amber', accentVar:'--amber',
+    title:'NO ERA SOLO UNO',
+    sub:'Virología · Micología · Inmunología',
+    narr:'Mientras tratabas la bacteriemia, el paciente desarrolló vesículas dolorosas unilaterales en el tórax y placas blancas en la mucosa oral. Su recuento de linfocitos T CD4 está bajo. El sistema inmune está cediendo.',
+    obj:'Identifica el virus responsable del cuadro dérmico y el hongo que colonizó la mucosa oral aprovechando la inmunosupresión del paciente.',
+    qs:[
+      {
+        text:'¿Cuál es el agente causal de las vesículas unilaterales?',
+        ctx:'🏥 INFORME CLÍNICO — Paciente cama 4\n\nLesiones: vesiculares, unilaterales\nDistribución: siguen el trayecto del nervio intercostal derecho\nDolor: neuropático intenso ANTES de la erupción\nPrueba de Tzanck: células gigantes multinucleadas (+)',
+        opts:[
+          {t:'Herpes simple tipo 1 — lesión oral recurrente bilateral',c:false},
+          {t:'Virus varicela-zóster reactivado — herpes zóster',c:true},
+          {t:'Citomegalovirus — retinitis o colitis en inmunosuprimidos',c:false},
+          {t:'Virus del papiloma humano — lesión cutánea crónica',c:false},
+        ]
+      },
+      {
+        text:'¿Qué hongo causó las placas blancas en la mucosa oral del paciente?',
+        ctx:'🧫 CULTIVO MICOLÓGICO — Agar Sabouraud 37 °C · 48 h\n\nColonias: blancas, cremosas, levaduriformes\nPrueba del tubo germinativo: POSITIVA\n(formación de filamentos al incubar en suero humano)',
+        opts:[
+          {t:'Candida albicans — forma tubo germinativo en suero',c:true},
+          {t:'Aspergillus fumigatus — hongo filamentoso, sin tubo germinativo',c:false},
+          {t:'Cryptococcus neoformans — levadura encapsulada, tubo negativo',c:false},
+          {t:'Histoplasma capsulatum — dimórfico, sin tubo germinativo',c:false},
+        ]
+      }
+    ],
+    winTitle:'COINFECCIÓN CONTROLADA',
+    winText:'Aciclovir + fluconazol iniciados. Tres agentes en una sola historia clínica. Pero la fuente del brote sigue sin respuesta. ¿De dónde vienen estos cuatro pacientes?',
+  },
+  {
+    id:4, color:'coral', accentVar:'--coral',
+    title:'EL BROTE VIENE DE AFUERA',
+    sub:'Parasitología · Epidemiología · Prevención',
+    narr:'Rastreando el brote, descubres que los cuatro pacientes son de la misma comunidad rural en las afueras de Arequipa. Todos consumieron ensalada con berros de acequia la semana anterior. El examen de heces del último paciente revela algo inesperado.',
+    obj:'Identifica el parásito causante del brote, su mecanismo de transmisión y la medida de control comunitario más efectiva para proteger a la población.',
+    qs:[
+      {
+        text:'¿Qué parásito corresponde a los hallazgos del examen parasitológico?',
+        ctx:'🔬 EXAMEN PARASITOLÓGICO — Heces del paciente 04\n\nHuevos: ovalados, operculados, 130 µm, color amarillo-pardo\nClínica: eosinofilia 18 %, dolor en hipocondrio derecho\nEpidemiología: consumo de berros de acequia',
+        opts:[
+          {t:'Ascaris lumbricoides — huevos más pequeños sin opérculo',c:false},
+          {t:'Fasciola hepatica — trematodo hepático, huevos operculados grandes',c:true},
+          {t:'Taenia solium — identificada por proglótidos, no huevos operculados',c:false},
+          {t:'Giardia lamblia — protozoo flagelado, produce quistes no huevos',c:false},
+        ]
+      },
+      {
+        text:'¿Cuál es la medida de control MÁS EFECTIVA para cortar el ciclo de transmisión de Fasciola en esta comunidad?',
+        ctx:null,
+        opts:[
+          {t:'Tratar únicamente a los pacientes infectados con triclabendazol oral',c:false},
+          {t:'Control del caracol Lymnaea (huésped intermediario) + no consumir vegetales acuáticos crudos + educación sanitaria comunitaria',c:true},
+          {t:'Aplicar insecticidas en los campos de cultivo y acequias del área',c:false},
+          {t:'Iniciar campaña de vacunación masiva para la población rural',c:false},
+        ]
+      }
+    ],
+    winTitle:'ORIGEN DEL BROTE IDENTIFICADO',
+    winText:'El caso está cerrado. Has identificado todos los agentes del brote y propuesto las medidas de control. Tu informe final está listo para el Ministerio de Salud.',
+  }
+];
+
+// ═══════════════════════════════════════════
+// ESTADO DEL JUEGO
+// ═══════════════════════════════════════════
+const G = {
+  team:'', roomIdx:0, qIdx:0,
+  startTime:null, timerRef:null, errors:0
+};
+
+// ═══════════════════════════════════════════
+// NAVEGACIÓN
+// ═══════════════════════════════════════════
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.classList.add('active');
+  el.classList.add('fade-in');
+  setTimeout(()=>el.classList.remove('fade-in'),600);
+}
+
+// ═══════════════════════════════════════════
+// INICIO
+// ═══════════════════════════════════════════
+function startGame(){
+  const v=document.getElementById('team-input').value.trim();
+  G.team=v||'EQUIPO RESPUESTA';
+  G.roomIdx=0; G.qIdx=0; G.errors=0;
+  G.startTime=Date.now();
+  document.getElementById('t-team').textContent=G.team;
+  document.getElementById('timer-bar').classList.add('visible');
+  startTimer();
+  loadRoomIntro(0);
+}
+
+// ═══════════════════════════════════════════
+// SALA INTRO
+// ═══════════════════════════════════════════
+function loadRoomIntro(idx){
+  const R=ROOMS[idx];
+  const c=`var(${R.accentVar})`;
+  document.getElementById('ri-num').textContent=`SALA ${pad(R.id)}/04`;
+  document.getElementById('ri-num').style.color=c;
+  document.getElementById('ri-title').textContent=R.title;
+  document.getElementById('ri-title').style.color=c;
+  document.getElementById('ri-sub').textContent=R.sub;
+  document.getElementById('ri-sub').style.color=c;
+  document.getElementById('ri-narr').textContent=R.narr;
+  document.getElementById('ri-obj-text').textContent=R.obj;
+  document.getElementById('ri-obj-color').style.color=c;
+  document.getElementById('t-progress').textContent=`SALA ${R.id}/4`;
+  goTo('sc-room-intro');
+}
+
+function startRoom(){G.qIdx=0;loadQ();}
+
+// ═══════════════════════════════════════════
+// PREGUNTA
+// ═══════════════════════════════════════════
+function loadQ(){
+  const R=ROOMS[G.roomIdx];
+  const Q=R.qs[G.qIdx];
+  const total=R.qs.length;
+  const c=`var(${R.accentVar})`;
+
+  document.getElementById('q-badge').textContent=
+    `SALA ${pad(R.id)} · ENIGMA ${G.qIdx+1}/${total}`;
+
+  const dotsEl=document.getElementById('q-dots');
+  dotsEl.innerHTML='';
+  R.qs.forEach((_,i)=>{
+    const d=document.createElement('div');
+    d.className='dot'+(i<G.qIdx?' done':i===G.qIdx?' cur':'');
+    dotsEl.appendChild(d);
+  });
+
+  document.getElementById('q-text').textContent=Q.text;
+
+  const ctxEl=document.getElementById('q-ctx');
+  if(Q.ctx){ctxEl.textContent=Q.ctx;ctxEl.style.display='block';}
+  else ctxEl.style.display='none';
+
+  const optsEl=document.getElementById('q-opts');
+  optsEl.innerHTML='';
+  ['A','B','C','D'].forEach((letter,i)=>{
+    if(!Q.opts[i])return;
+    const btn=document.createElement('button');
+    btn.className='opt';
+    btn.innerHTML=`<span class="opt-letter">${letter}</span><span>${Q.opts[i].t}</span>`;
+    btn.onclick=()=>pickOpt(btn,Q.opts[i].c,optsEl);
+    optsEl.appendChild(btn);
+  });
+
+  goTo('sc-q');
+}
+
+function pickOpt(btn,correct,optsEl){
+  optsEl.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+  if(correct){
+    btn.classList.add('correct');
+    setTimeout(advanceQ,750);
+  } else {
+    btn.classList.add('wrong');
+    G.errors++;
+    setTimeout(showError,550);
+  }
+}
+
+function advanceQ(){
+  const R=ROOMS[G.roomIdx];
+  if(G.qIdx<R.qs.length-1){G.qIdx++;loadQ();}
+  else showRoomWin();
+}
+
+// ═══════════════════════════════════════════
+// ERROR
+// ═══════════════════════════════════════════
+function showError(){document.getElementById('error-overlay').classList.add('visible');}
+function dismissError(){document.getElementById('error-overlay').classList.remove('visible');loadQ();}
+
+// ═══════════════════════════════════════════
+// SALA COMPLETADA
+// ═══════════════════════════════════════════
+function showRoomWin(){
+  const R=ROOMS[G.roomIdx];
+  const c=`var(${R.accentVar})`;
+  document.getElementById('rw-ey').textContent=`SALA ${pad(R.id)} COMPLETADA`;
+  document.getElementById('rw-ey').style.color=c;
+  document.getElementById('rw-title').textContent=R.winTitle;
+  document.getElementById('rw-title').style.color=c;
+  document.getElementById('rw-text').textContent=R.winText;
+  const isLast=G.roomIdx===ROOMS.length-1;
+  document.getElementById('rw-btn').textContent=isLast?'VER INFORME FINAL →':'SIGUIENTE SALA →';
+  goTo('sc-win');
+}
+
+function nextRoom(){
+  G.roomIdx++;
+  if(G.roomIdx>=ROOMS.length)showFinal();
+  else loadRoomIntro(G.roomIdx);
+}
+
+// ═══════════════════════════════════════════
+// FINAL
+// ═══════════════════════════════════════════
+function calcScore(elapsedSec, errors){
+  // 1000 pts base - penalidad por tiempo (1pt/10s) - penalidad por error (50pts)
+  const score=Math.max(0, 1000 - Math.floor(elapsedSec/10) - errors*50);
+  return score;
+}
+
+function showFinal(){
+  clearInterval(G.timerRef);
+  const elapsed=Math.floor((Date.now()-G.startTime)/1000);
+  const m=Math.floor(elapsed/60),s=elapsed%60;
+  const timeStr=`${pad(m)}:${pad(s)}`;
+  const score=calcScore(elapsed,G.errors);
+
+  const errColor=G.errors===0?'var(--green)':G.errors<=3?'var(--amber)':'var(--red)';
+  const scoreColor=score>=800?'var(--green)':score>=500?'var(--amber)':'var(--red)';
+
+  document.getElementById('final-stats').innerHTML=`
+    <div class="stat"><span class="stat-v">${timeStr}</span><span class="stat-l">TIEMPO TOTAL</span></div>
+    <div class="stat"><span class="stat-v" style="color:${errColor}">${G.errors}</span><span class="stat-l">ERRORES</span></div>
+    <div class="stat"><span class="stat-v">4/4</span><span class="stat-l">SALAS COMPLETADAS</span></div>
+    <div class="stat"><span class="stat-v" style="color:${scoreColor}">${score}</span><span class="stat-l">PUNTAJE</span></div>
+  `;
+
+  // Guardar en Cloudflare Worker
+  saveResult({ team:G.team, time:timeStr, errors:G.errors, rooms:4, score, elapsedSec:elapsed });
+  goTo('sc-final');
+}
+
+// ═══════════════════════════════════════════
+// GUARDAR RESULTADOS EN CLOUDFLARE
+// ═══════════════════════════════════════════
+const WORKER_URL = 'const WORKER_URL = 'https://microescape-api.domedm2110.workers.dev';'; // ej: https://microescape-api.tuusuario.workers.dev
+
+async function saveResult(data){
+  if(WORKER_URL.startsWith('REEMPLAZA')) return; // no configurado aún
+  try{
+    const r = await fetch(WORKER_URL+'/results',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(data)
+    });
+    if(r.ok) showSavedBadge();
+  } catch(e){ console.warn('Worker no disponible:',e.message); }
+}
+
+function showSavedBadge(){
+  const badge=document.createElement('div');
+  badge.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);'
+    +'background:#0a0a12;border:1px solid rgba(45,198,83,0.4);border-radius:3px;'
+    +'padding:8px 20px;font-family:var(--fm);font-size:11px;color:#2dc653;'
+    +'letter-spacing:1px;z-index:9000;animation:fadeInUp .4s ease-out both;';
+  badge.textContent='✓ RESULTADO GUARDADO';
+  document.body.appendChild(badge);
+  setTimeout(()=>badge.remove(),3500);
+}
+
+// ═══════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════
+function startTimer(){
+  const end=Date.now()+60*60*1000;
+  G.timerRef=setInterval(()=>{
+    const rem=Math.max(0,end-Date.now());
+    const m=Math.floor(rem/60000),s=Math.floor((rem%60000)/1000);
+    const el=document.getElementById('timer-display');
+    el.textContent=`${pad(m)}:${pad(s)}`;
+    if(rem<=300000)el.classList.add('urgent');
+    if(rem===0)clearInterval(G.timerRef);
+  },1000);
+}
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+function pad(n){return String(n).padStart(2,'0');}
+
+function shareGame(){
+  const url=window.location.href;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(url)
+      .then(()=>alert('¡Link copiado!\nCompártelo con tus estudiantes: '+url))
+      .catch(()=>prompt('Copia este link:',url));
+  } else {
+    prompt('Copia este link:',url);
+  }
+}
+
+function restartGame(){
+  clearInterval(G.timerRef);
+  Object.assign(G,{team:'',roomIdx:0,qIdx:0,startTime:null,timerRef:null,errors:0});
+  document.getElementById('timer-bar').classList.remove('visible');
+  document.getElementById('timer-display').textContent='60:00';
+  document.getElementById('timer-display').classList.remove('urgent');
+  document.getElementById('team-input').value='';
+  goTo('sc-intro');
+}
+</script>
+</body>
+</html>

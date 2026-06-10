@@ -616,8 +616,7 @@ function showFinal(){
 // ═══════════════════════════════════════════
 // GUARDAR RESULTADOS EN CLOUDFLARE
 // ═══════════════════════════════════════════
-const WORKER_URL = 'const WORKER_URL = 'https://microescape-api.domedm2110.workers.dev';'; // ej: https://microescape-api.tuusuario.workers.dev
-
+const WORKER_URL = 'https://microescape-api.domedm2110.workers.dev';
 async function saveResult(data){
   if(WORKER_URL.startsWith('REEMPLAZA')) return; // no configurado aún
   try{
